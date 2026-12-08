@@ -1,0 +1,108 @@
+name: 构建 macOS 版
+
+# 手动点按钮跑，或者 push 到 main 时自动跑
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'source/**'
+      - 'server/**'
+      - 'tools/**'
+      - 'payload/**'
+      - 'macos/**'
+      - 'CMakeLists.txt'
+      - '.github/workflows/build-macos.yml'
+
+jobs:
+  macos:
+    # Apple Silicon 的云端 Mac，一次编出 arm64 + x86_64 两个架构
+    runs-on: macos-14
+    timeout-minutes: 120
+
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 取 VST3 SDK 3.8.1
+        run: |
+          set -e
+          if git clone --depth 1 --branch v3.8.1_build_84 \
+              --recurse-submodules --shallow-submodules \
+              https://github.com/steinbergmedia/vst3sdk.git sdk; then
+            echo "已取到 v3.8.1_build_84"
+          else
+            echo "该 tag 拉不下来，改拉主分支"
+            rm -rf sdk
+            git clone --depth 1 --recurse-submodules --shallow-submodules \
+              https://github.com/steinbergmedia/vst3sdk.git sdk
+          fi
+          test -f sdk/CMakeLists.txt || { echo "SDK 不完整"; exit 1; }
+
+      - name: 配置
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+
+      - name: 编译插件
+        run: cmake --build build --config Release --target JQKCut --parallel 4
+
+      - name: 编译引擎自测程序
+        run: cmake --build build --config Release --target jqk_engine_test --parallel 4
+
+      - name: 确认是通用二进制
+        run: |
+          B=$(find build -maxdepth 5 -type d -name 'JQKCut.vst3' | head -n 1)
+          echo "插件包: $B"
+          BIN="$B/Contents/MacOS/JQKCut"
+          ls -l "$BIN"
+          lipo -info "$BIN"
+          file "$BIN"
+
+      - name: 组装引擎包（两套 Python + 模型 + ffmpeg）+ 签名 + 打 zip
+        run: bash macos/build_app.sh
+
+      - name: 造一段测试素材（20 秒，中间两段静音）
+        run: |
+          set -e
+          ENG=build-macos/剪气口_macOS/JQKCut.vst3/Contents/Resources/engine/arm64
+          $ENG/bin/ffmpeg -y -loglevel error -f lavfi \
+            -i "aevalsrc=if(lt(t,6),0.12*sin(2*PI*220*t),if(lt(t,9),0,if(lt(t,14),0.12*sin(2*PI*330*t),if(lt(t,17),0,0.12*sin(2*PI*440*t))))):s=44100:d=20" \
+            -ac 2 /tmp/jqk_in.wav
+          ls -lh /tmp/jqk_in.wav
+
+      - name: 引擎桥自测（真跑一遍，验证 python+torch+ffmpeg 全链路）
+        run: |
+          set -e
+          T=$(find build -maxdepth 3 -type f -name jqk_engine_test | head -n 1)
+          test -n "$T" || { echo "没找到自测程序"; exit 1; }
+          echo "自测程序: $T"
+          RES="build-macos/剪气口_macOS/JQKCut.vst3/Contents/Resources"
+          JQK_SERVER="$PWD/$RES/jqk_server.py" \
+          JQK_TOOLROOT="$PWD/$RES/engine/arm64" \
+            "$T" /tmp/jqk_in.wav /tmp/jqk_out.wav 20 0
+          ls -lh /tmp/jqk_out.wav
+
+      - name: 结果体检
+        run: |
+          ls -lh build-macos/
+          du -sh build-macos/剪气口_macOS/JQKCut.vst3
+          echo "--- arm64 引擎 ---"
+          build-macos/剪气口_macOS/JQKCut.vst3/Contents/Resources/engine/arm64/python/bin/python3 \
+            -c "import sys, torch, numpy; print('py', sys.version.split()[0]); print('torch', torch.__version__); print('numpy', numpy.__version__)"
+          echo "--- x64 引擎 ---"
+          build-macos/剪气口_macOS/JQKCut.vst3/Contents/Resources/engine/x64/python/bin/python3 \
+            -c "import sys, torch, numpy; print('py', sys.version.split()[0]); print('torch', torch.__version__); print('numpy', numpy.__version__)" \
+            || echo "x64 引擎在本机跑不了（runner 装了 Rosetta 才行），只要文件在就算过"
+          echo "--- ffmpeg ---"
+          build-macos/剪气口_macOS/JQKCut.vst3/Contents/Resources/engine/arm64/bin/ffmpeg -version | head -n 1
+          file build-macos/剪气口_macOS/JQKCut.vst3/Contents/Resources/engine/x64/bin/ffmpeg
+
+      - name: 上传 zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: JQK-Cut-macOS
+          path: build-macos/剪气口_macOS.zip
+          retention-days: 30
+          compression-level: 0

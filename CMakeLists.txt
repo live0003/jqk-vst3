@@ -1,0 +1,87 @@
+cmake_minimum_required(VERSION 3.25)
+
+# macOS：打通用二进制（Apple Silicon + Intel 都能加载）
+if(APPLE)
+    if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+        set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version" FORCE)
+    endif()
+    if(NOT CMAKE_OSX_ARCHITECTURES)
+        set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Target architectures" FORCE)
+    endif()
+endif()
+
+project(JQKCut
+    VERSION 0.1.0
+    DESCRIPTION "剪气口 VST3 — 把本地去气口引擎包成 AU 可用的效果器"
+    LANGUAGES CXX)
+
+set(SMTG_ENABLE_VST3_PLUGIN_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(SMTG_ENABLE_VST3_HOSTING_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(SMTG_ENABLE_VSTGUI_SUPPORT ON CACHE BOOL "" FORCE)
+set(SMTG_CREATE_PLUGIN_LINK OFF CACHE BOOL "" FORCE)
+set(SMTG_RUN_VST_VALIDATOR OFF CACHE BOOL "" FORCE)
+
+add_subdirectory(sdk)
+
+set(JQK_COMMON_SOURCES
+    source/entry.cpp
+    source/plugids.h
+    source/jqk_processor.h
+    source/jqk_processor.cpp
+    source/jqk_controller.h
+    source/jqk_controller.cpp
+    source/jqk_engine.h
+    source/jqk_engine.cpp
+    source/jqk_params.h
+    source/jqk_params.cpp
+    source/jqk_plat.h
+    source/jqk_plat.cpp
+)
+
+smtg_add_vst3plugin(JQKCut
+    ${CMAKE_CURRENT_SOURCE_DIR}/sdk/public.sdk/source/main/dllmain.cpp
+    ${JQK_COMMON_SOURCES}
+)
+
+target_compile_features(JQKCut PUBLIC cxx_std_17)
+
+target_include_directories(JQKCut PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/sdk
+    ${CMAKE_CURRENT_SOURCE_DIR}/source
+)
+
+target_compile_definitions(JQKCut PRIVATE
+    _CRT_SECURE_NO_WARNINGS
+)
+
+if(MSVC)
+    target_compile_definitions(JQKCut PRIVATE UNICODE _UNICODE)
+    target_compile_options(JQKCut PRIVATE /utf-8 /W3 /MP)
+elseif(APPLE)
+    target_compile_options(JQKCut PRIVATE -fno-omit-frame-pointer)
+endif()
+
+target_link_libraries(JQKCut PRIVATE
+    sdk
+    vstgui_support
+)
+
+# ---- 引擎桥自测（控制台程序，不需要宿主）----
+add_executable(jqk_engine_test
+    tools/test_engine.cpp
+    source/jqk_engine.h
+    source/jqk_engine.cpp
+    source/jqk_plat.h
+    source/jqk_plat.cpp
+    source/plugids.h
+)
+target_include_directories(jqk_engine_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/sdk
+    ${CMAKE_CURRENT_SOURCE_DIR}/source
+)
+target_compile_features(jqk_engine_test PRIVATE cxx_std_17)
+if(MSVC)
+    target_compile_definitions(jqk_engine_test PRIVATE UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS)
+    target_compile_options(jqk_engine_test PRIVATE /utf-8 /W3)
+endif()
+target_link_libraries(jqk_engine_test PRIVATE sdk)
