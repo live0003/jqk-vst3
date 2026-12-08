@@ -45,8 +45,18 @@ set(JQK_COMMON_SOURCES
     source/jqk_plat.cpp
 )
 
+# 平台入口按平台显式选择：Windows 用 dllmain.cpp，macOS 用 macmain.cpp。
+# （SDK 的 smtg_target_add_library_main 在这条路径上并不生效，必须自己指定）
+if(APPLE)
+    set(JQK_PLATFORM_MAIN ${CMAKE_CURRENT_SOURCE_DIR}/sdk/public.sdk/source/main/macmain.cpp)
+elseif(WIN32)
+    set(JQK_PLATFORM_MAIN ${CMAKE_CURRENT_SOURCE_DIR}/sdk/public.sdk/source/main/dllmain.cpp)
+else()
+    set(JQK_PLATFORM_MAIN ${CMAKE_CURRENT_SOURCE_DIR}/sdk/public.sdk/source/main/linuxmain.cpp)
+endif()
+
 smtg_add_vst3plugin(JQKCut
-    ${CMAKE_CURRENT_SOURCE_DIR}/sdk/public.sdk/source/main/dllmain.cpp
+    ${JQK_PLATFORM_MAIN}
     ${JQK_COMMON_SOURCES}
 )
 
