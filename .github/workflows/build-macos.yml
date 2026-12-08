@@ -74,11 +74,9 @@ jobs:
       - name: 造一段测试素材（20 秒，中间两段静音）
         run: |
           set -e
-          ENG=build-macos/剪气口_macOS/JQKCut.vst3/Contents/Resources/engine/arm64
-          $ENG/bin/ffmpeg -y -loglevel error -f lavfi \
-            -i "aevalsrc=if(lt(t,6),0.12*sin(2*PI*220*t),if(lt(t,9),0,if(lt(t,14),0.12*sin(2*PI*330*t),if(lt(t,17),0,0.12*sin(2*PI*440*t))))):s=44100:d=20" \
-            -ac 2 /tmp/jqk_in.wav
+          python3 tools/make_test_wav.py /tmp/jqk_in.wav
           ls -lh /tmp/jqk_in.wav
+          build-macos/剪气口_macOS/JQKCut.vst3/Contents/Resources/engine/arm64/bin/ffmpeg -version | head -n 1
 
       - name: 引擎桥自测（真跑一遍，验证 python+torch+ffmpeg 全链路）
         run: |
