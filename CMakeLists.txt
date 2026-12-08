@@ -102,3 +102,9 @@ if(MSVC)
     target_compile_options(jqk_engine_test PRIVATE /utf-8 /W3)
 endif()
 target_link_libraries(jqk_engine_test PRIVATE sdk)
+if(APPLE)
+    # SDK 的 FUID::generate 用 CFUUID，控制台程序不会自动带框架，手动补上
+    target_link_libraries(jqk_engine_test PRIVATE
+        "-framework CoreFoundation"
+        "-framework Foundation")
+endif()
