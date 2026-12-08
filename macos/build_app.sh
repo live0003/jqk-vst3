@@ -31,30 +31,12 @@ mkdir -p "$RES"
 cp "$ROOT/server/jqk_server.py" "$RES/jqk_server.py"
 
 # ---------- Python（python-build-standalone 预编译包） ----------
+# 固定 release tag 直下，不走 GitHub API（CI 里无 token 调 API 易被限流，查不到资产）
+PBS_TAG="20261201"
+PBS_VER="3.11.18"
 fetch_python() {
   local pbs_arch="$1" dest="$2"
-  local url
-  url=$(curl -sSL \
-    "https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest" \
-    | PBS_ARCH="$pbs_arch" python3 -c '
-import os, sys, json, re
-arch = os.environ["PBS_ARCH"]
-data = json.load(sys.stdin)
-# 3.11 优先，找不到退回 3.12
-for minor in ("3.11", "3.12"):
-    pat = re.compile(r"cpython-" + re.escape(minor) +
-                     r"\.\d+\+\d+-" + re.escape(arch) +
-                     r"-apple-darwin-install_only\.tar\.gz")
-    for a in data.get("assets", []):
-        if pat.fullmatch(a["name"]):
-            print(a["browser_download_url"])
-            sys.exit(0)
-sys.exit(1)
-') || url=""
-  if [ -z "$url" ]; then
-    echo "!! 找不到 $pbs_arch 的 CPython 预编译包"
-    exit 1
-  fi
+  local url="https://github.com/astral-sh/python-build-standalone/releases/download/${PBS_TAG}/cpython-${PBS_VER}%2B${PBS_TAG}-${pbs_arch}-apple-darwin-install_only.tar.gz"
   echo "   python <- $url"
   mkdir -p "$dest"
   curl -sSL "$url" | tar -xz -C "$dest"
