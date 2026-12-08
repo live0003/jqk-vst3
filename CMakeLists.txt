@@ -15,6 +15,13 @@ project(JQKCut
     DESCRIPTION "剪气口 VST3 — 把本地去气口引擎包成 AU 可用的效果器"
     LANGUAGES CXX)
 
+# macOS 的 VSTGUI 需要 Objective-C++。必须在顶层目录启用，
+# 否则 CMAKE_OBJCXX_COMPILE_OBJECT 只在 sdk 子目录作用域里被设置，
+# 生成阶段会报 "Missing variable is: CMAKE_OBJCXX_COMPILE_OBJECT"
+if(APPLE)
+    enable_language(OBJCXX)
+endif()
+
 set(SMTG_ENABLE_VST3_PLUGIN_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(SMTG_ENABLE_VST3_HOSTING_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(SMTG_ENABLE_VSTGUI_SUPPORT ON CACHE BOOL "" FORCE)

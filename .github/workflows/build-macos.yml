@@ -39,6 +39,14 @@ jobs:
           fi
           test -f sdk/CMakeLists.txt || { echo "SDK 不完整"; exit 1; }
 
+      - name: 打印工具版本
+        run: |
+          sw_vers
+          uname -m
+          cmake --version
+          xcodebuild -version
+          df -h /
+
       - name: 配置
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
