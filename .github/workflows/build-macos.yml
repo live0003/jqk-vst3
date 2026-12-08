@@ -68,6 +68,12 @@ jobs:
           lipo -info "$BIN"
           file "$BIN"
 
+      - name: 缓存下载物（Python / torch wheels / ffmpeg）
+        uses: actions/cache@v4
+        with:
+          path: ~/jqk-cache
+          key: jqk-cache-v1
+
       - name: 组装引擎包（两套 Python + 模型 + ffmpeg）+ 签名 + 打 zip
         run: bash macos/build_app.sh
 
