@@ -78,6 +78,25 @@ jobs:
           ls -lh /tmp/jqk_in.wav
           build-macos/剪气口_macOS/JQKCut.vst3/Contents/Resources/engine/arm64/bin/ffmpeg -version | head -n 1
 
+      - name: arm64 引擎自检（python / torch / 脚本 / 模型）
+        run: |
+          ENG="$PWD/build-macos/剪气口_macOS/JQKCut.vst3/Contents/Resources/engine/arm64"
+          echo "=== python ==="
+          "$ENG/python/bin/python3" -c "import sys; print(sys.version)"
+          echo "=== torch / numpy ==="
+          "$ENG/python/bin/python3" -c "import torch, numpy; print(torch.__version__, numpy.__version__)"
+          echo "=== 关键文件 ==="
+          ls -l "$ENG/scripts" "$ENG/models/respiro" "$ENG/bin"
+
+      - name: 直接喂一次 server（看它到底报什么错）
+        run: |
+          ENG="$PWD/build-macos/剪气口_macOS/JQKCut.vst3/Contents/Resources/engine/arm64"
+          RES="$PWD/build-macos/剪气口_macOS/JQKCut.vst3/Contents/Resources"
+          printf '/tmp/jqk_in.wav\t/tmp/jqk_out.wav\t20\t0\t\n' | \
+            JQK_TOOLROOT="$ENG" "$ENG/python/bin/python3" -u "$RES/jqk_server.py" 2>&1 | head -n 60
+          echo "--- 找日志 ---"
+          for d in /tmp "$TMPDIR" "$HOME"; do find "$d" -maxdepth 3 -name 'jqk_vst3.log' 2>/dev/null; done
+
       - name: 引擎桥自测（真跑一遍，验证 python+torch+ffmpeg 全链路）
         run: |
           set -e
